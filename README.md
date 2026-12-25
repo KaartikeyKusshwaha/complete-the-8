@@ -2,7 +2,7 @@
 
 **[Try it live](https://complete-the-8.vercel.app)**
 
-An unofficial interactive concept for a shopping agent. Two coins, one deal:
+An unofficial interactive concept for Save8, India's AI shopping agent. It shows why a shopping agent waits before it buys, without charts or forms. Two coins, one deal:
 
 - **Top coin, the right time.** It turns to face you as the price gets better.
 - **Bottom coin, the right way to pay.** It turns to face you as you add offers that work together.
@@ -16,6 +16,7 @@ When both face you, they make an 8. Press and hold to buy.
 | Do this | What happens |
 |---|---|
 | Drag sideways, scroll, or use the arrow keys | Travel through January |
+| Grab a coin and turn it | It spins with your throw, then returns to the angle the deal gives it |
 | Throw or tap an offer | It tucks behind the coin, or bounces off with a reason |
 | Press and hold the 8 | The agent waits for the day, then buys |
 | "What if the forecast is wrong?" | The agent holds off and finds the next best day |

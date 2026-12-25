@@ -19,6 +19,27 @@ class Spring {
   }
 }
 
+// A coin you can grab and turn. Let go and it spins on, then comes back to the
+// angle the deal gives it.
+class Turn {
+  constructor(R) { this.R = R; this.x = this.y = this.vx = this.vy = 0; this.notch = 0; this.held = false; }
+  step(dt) {
+    if (this.held) return;
+    if (calm) { this.x = this.y = this.vx = this.vy = 0; return; }
+    const home = Math.round(this.y / (Math.PI * 2)) * Math.PI * 2;
+    if (Math.abs(this.vy) > 5) this.vy *= Math.exp(-1.5 * dt);
+    else this.vy += (-22 * (this.y - home) - 4.5 * this.vy) * dt;
+    this.vx += (-70 * this.x - 9 * this.vx) * dt;
+    this.y += this.vy * dt;
+    this.x += this.vx * dt;
+  }
+  click() { // the ridged edge clicks as it passes
+    const n = Math.floor(this.y / (Math.PI / 6));
+    if (n !== this.notch) { this.notch = n; if (this.held || Math.abs(this.vy) > 2) sound.ridge(); }
+  }
+}
+const turnA = new Turn(1.45), turnB = new Turn(1.7);
+
 let state, renderer, scene, camera, rig, top, bottom, tokens = [], view = {};
 const S = {
   day: new Spring(START, 150, 22), a: new Spring(EDGE, 60, 9), b: new Spring(EDGE, 60, 9),
@@ -53,7 +74,7 @@ function words() {
   if (m === 'play') {
     const a = state.now || timeFacing(day()) === 1, b = payFacing(state.on) === 1;
     if (a && b) { line = 'Both coins face you. That’s the deal.'; main = 'Press and hold to buy'; }
-    else if (!state.moved && !state.now) line = 'Drag sideways to travel through January.';
+    else if (!state.moved && !state.now) line = 'Drag sideways to travel through January, or grab a coin and turn it.';
     else if (a) line = off ? `${inr(2500 - off)} still on the table. Throw another offer.` : 'The time is right. Now throw your offers at the bottom coin.';
     else if (b) line = 'Your payment is right. Now find the day.';
     else {
@@ -234,7 +255,7 @@ function ruler() {
 }
 
 const BAD = new THREE.Color('#0A1F15'), GOOD = new THREE.Color('#037845'), mix = new THREE.Color();
-let last = performance.now(), tickDay = START, lastPull = 0;
+let last = performance.now(), tickDay = START, lastPull = 0, waiting = 0;
 // If frames run slow, draw fewer pixels. If that doesn't help (an iPhone in Low
 // Power Mode is capped at 30 a second), go back to full sharpness and stop.
 const speed = { n: 0, sum: 0, before: 0, done: false };
@@ -251,6 +272,7 @@ function pace(ms) {
 }
 function frame(now) {
   requestAnimationFrame(frame);
+  if (about.open && !about.classList.contains('bye') && ++waiting > 3) { last = now; return; } // rest while it's hidden
   const real = Math.min((now - last) / 1000, 0.05);
   pace(now - last);
   last = now;
@@ -282,7 +304,11 @@ function update(dt, time) {
   for (let i = 0; i < steps; i++) {
     for (const k in S) S[k].step(h);
     for (const t of tokens) t.step(h, time);
+    turnA.step(h);
+    turnB.step(h);
   }
+  turnA.click();
+  turnB.click();
   const d = shownDay();
   if (d !== tickDay) { tickDay = d; sound.tick(timeFacing(d, state.late)); }
   top.front.set(String(d), 'JAN');
@@ -291,8 +317,8 @@ function update(dt, time) {
 
   const lean = clamp(S.day.v * 0.05, -0.5, 0.5), idle = calm ? 0 : 1, hold = S.hold.x;
   const shake = hold * 0.03 * idle;
-  top.group.rotation.set(Math.sin(time * 0.8) * 0.035 * idle - S.py.x * 0.1, -S.a.x + S.spinA.x + lean + S.px.x * 0.12, 0);
-  bottom.group.rotation.set(Math.sin(time * 0.7 + 1) * 0.035 * idle - S.py.x * 0.1, S.b.x + S.spinB.x + S.px.x * 0.12, 0);
+  top.group.rotation.set(Math.sin(time * 0.8) * 0.035 * idle - S.py.x * 0.1 + turnA.x, -S.a.x + S.spinA.x + turnA.y + lean + S.px.x * 0.12, 0);
+  bottom.group.rotation.set(Math.sin(time * 0.7 + 1) * 0.035 * idle - S.py.x * 0.1 + turnB.x, S.b.x + S.spinB.x + turnB.y + S.px.x * 0.12, 0);
   const g = S.gap.x * 0.17;
   top.group.position.set(Math.sin(time * 71) * shake, 1.7 + g + S.yA.x - hold * 0.1 + Math.sin(time * 0.9) * 0.03 * idle, 0);
   bottom.group.position.set(Math.cos(time * 67) * shake, -1.45 - g + S.yB.x + hold * 0.1 + Math.sin(time * 0.9 + 0.6) * 0.03 * idle, 0);
@@ -374,14 +400,22 @@ function pointers() {
   // A card's label is part of the card, so a thumb landing there still works.
   const both = (type, fn) => [gl, $('labels')].forEach((el) => el.addEventListener(type, fn));
   let drag = null;
+  // Which coin is under the pointer. An edge-on coin is thin, but never too thin to grab.
+  const coinAt = (p) => [[turnA, top], [turnB, bottom]].find(([t, c]) => {
+    const wide = Math.max(0.6, t.R * Math.abs(Math.cos(c.group.rotation.y)));
+    return Math.hypot((p.x - c.group.position.x) / wide, (p.y - c.group.position.y) / t.R) < 1;
+  })?.[0];
   both('pointerdown', (e) => {
-    if (drag || state.mode !== 'play') return;
+    if (drag) return;
     const p = local(e);
     const label = e.target.closest('#labels button');
-    const t = label ? tokens.find((t) => t.el === label) : tokens.find((t) => Math.abs(t.pos.x - p.x) < 0.85 && Math.abs(t.pos.y - p.y) < 0.6);
+    const coin = label ? null : coinAt(p);
+    if (state.mode !== 'play' && !coin) return;
+    const t = label ? tokens.find((t) => t.el === label) : coin ? null : tokens.find((t) => Math.abs(t.pos.x - p.x) < 0.85 && Math.abs(t.pos.y - p.y) < 0.6);
     (label || gl).setPointerCapture(e.pointerId);
     gl.classList.add('held');
-    drag = { id: e.pointerId, x: e.clientX, y: e.clientY, t, day: S.day.x, v: 0, lx: e.clientX, lt: e.timeStamp, moved: false };
+    drag = { id: e.pointerId, x: e.clientX, y: e.clientY, t, day: S.day.x, v: 0, lx: e.clientX, lt: e.timeStamp, moved: false, coin, ty: coin?.y, tx: coin?.x };
+    if (coin) { coin.held = true; coin.vx = coin.vy = 0; }
     const onEight = Math.hypot(p.x, p.y - 1.8) < 1.7 || Math.hypot(p.x, p.y + 1.5) < 1.9;
     if (t && !(ready() && state.on.has(t.id))) { t.dash = false; t.held = p.setZ(1.3); sound.pick(); }
     else { drag.t = null; if (ready() && onEight) { state.holding = true; state.clock = 0; } }
@@ -390,16 +424,26 @@ function pointers() {
     const mx = (e.clientX / view.w) * 2 - 1, my = 1 - (e.clientY / view.h) * 2;
     S.px.to = mx;
     S.py.to = my;
+    if (!drag && e.pointerType === 'mouse') {
+      const p = local(e), card = tokens.some((t) => Math.abs(t.pos.x - p.x) < 0.85 && Math.abs(t.pos.y - p.y) < 0.6);
+      gl.style.cursor = coinAt(p) || (card && state.mode === 'play') ? '' : state.mode === 'play' ? 'ew-resize' : 'default';
+    }
     if (!drag || e.pointerId !== drag.id) return;
     if (!drag.moved && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 7) return;
     drag.moved = true;
     if (drag.t) { drag.t.held.copy(local(e)).setZ(1.3); return; }
-    if (state.mode !== 'play') return;
     if (state.holding) state.holding = false;
+    if (!drag.coin && state.mode !== 'play') return;
     const dt = Math.max(1, e.timeStamp - drag.lt);
     drag.v = drag.v * 0.6 + ((e.clientX - drag.lx) / dt) * 0.4;
     drag.lx = e.clientX;
     drag.lt = e.timeStamp;
+    if (drag.coin) { // the metal stays under your finger
+      const c = drag.coin, r = c.R * view.s * view.px;
+      c.y = drag.ty + (e.clientX - drag.x) / r;
+      c.x = clamp(drag.tx + (e.clientY - drag.y) / r, -1, 1);
+      return;
+    }
     let d = drag.day - (e.clientX - drag.x) / view.gap;
     if (d < START) d = START - (START - d) * 0.25; // soft ends
     if (d > END) d = END + (d - END) * 0.25;
@@ -410,11 +454,18 @@ function pointers() {
   });
   const up = (e) => {
     if (!drag || e.pointerId !== drag.id) return;
-    const { t, moved, v } = drag, stale = e.timeStamp - drag.lt > 90;
+    const { t, moved, v, coin } = drag, stale = e.timeStamp - drag.lt > 90;
     drag = null;
     gl.classList.remove('held');
     state.holding = false;
-    if (t) {
+    if (coin) {
+      coin.held = false;
+      if (moved && !stale) coin.vy = clamp((v * 1000) / (coin.R * view.s * view.px), -24, 24);
+      if (moved && state.mode === 'play') {
+        if (coin === turnA && facingA() < 1) say('It turns away again, because this isn’t the best day yet.');
+        if (coin === turnB && payFacing(state.on) < 1) say('It turns away again. Add offers to make it face you.');
+      }
+    } else if (t) {
       t.held = null;
       t.tapped = e.timeStamp;
       if (!moved) return lob(t);
@@ -461,13 +512,41 @@ function buttons() {
   document.addEventListener('visibilitychange', () => { if (document.hidden) { state.holding = false; sound.rest(); } else sound.unlock(); });
   $('day').oninput = (e) => goDay(+e.target.value);
   addEventListener('keydown', (e) => {
-    if (e.target.matches('input') || !['ArrowLeft', 'ArrowRight'].includes(e.key)) return;
+    if (about.open || e.target.matches('input') || !['ArrowLeft', 'ArrowRight'].includes(e.key)) return;
     goDay(day() + (e.key === 'ArrowRight' ? 1 : -1));
   });
 }
 
+/* The opening screen says what this is. Closing it drops the coins in. */
+const about = $('about');
+let dropped = false;
+function openAbout() {
+  about.classList.remove('bye');
+  about.showModal();
+}
+function drop() {
+  if (dropped) return;
+  dropped = true;
+  setTimeout(sound.tuck, 420);
+  setTimeout(sound.tuck, 560);
+  if (calm) return;
+  S.yA.x = 11; S.yB.x = 8.5;
+  S.spinA.x = -Math.PI * 7; S.spinB.x = Math.PI * 6;
+}
+function closeAbout() {
+  if (about.classList.contains('bye')) return;
+  about.classList.add('bye');
+  drop();
+  setTimeout(() => about.close(), calm ? 0 : 560);
+}
+
 async function init() {
   state = fresh();
+  $('go').onclick = closeAbout;
+  $('info').onclick = openAbout;
+  about.addEventListener('cancel', (e) => { e.preventDefault(); closeAbout(); });
+  about.addEventListener('close', drop);
+  openAbout();
   try {
     renderer = new THREE.WebGLRenderer({ canvas: $('gl'), alpha: true, antialias: true, powerPreference: 'high-performance' });
   } catch {
@@ -494,12 +573,8 @@ async function init() {
   $('gl').addEventListener('webglcontextrestored', () => { scene.environment = studio(renderer); }); // iPhones drop 3D in the background
   pointers();
   buttons();
-  if (!calm) { // the two coins fall in spinning
-    S.yA.x = 11; S.yB.x = 8.5;
-    S.spinA.x = -Math.PI * 7; S.spinB.x = Math.PI * 6;
-  }
   last = performance.now();
   requestAnimationFrame(frame);
-  if (DEV) window.__eight = { sound, view: () => view, S, update, goDay, lob, commit, wrong, reset, tokens, ready, state: () => state };
+  if (DEV) window.__eight = { closeAbout, turnA, turnB, top, bottom, sound, view: () => view, S, update, goDay, lob, commit, wrong, reset, tokens, ready, state: () => state };
 }
 init();

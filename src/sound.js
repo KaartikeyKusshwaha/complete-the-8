@@ -91,6 +91,7 @@ function coin(f, gain, len, at = 0) {
 
 // Better days click higher.
 export const tick = play(6, (good = 0) => { tone(1500 + good * 1300, 0.09, 0.035, { type: 'triangle' }); air(5200, 3800, 0.09, 0.015, { attack: 0.001 }); });
+export const ridge = play(3, () => tone(3100, 0.06, 0.03, { type: 'triangle', attack: 0.001 }));
 export const pick = play(6, () => { air(1800, 3600, 0.12, 0.07, { attack: 0.01 }); tone(420, 0.06, 0.06, { to: 620 }); });
 export const whoosh = play(4, () => air(500, 2600, 0.3, 0.26, { attack: 0.08 }));
 export const tuck = play(3.2, () => { air(3200, 900, 0.18, 0.09, { attack: 0.004 }); coin(1320, 0.1, 0.7, 0.03); });
