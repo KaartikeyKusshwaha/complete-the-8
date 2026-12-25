@@ -1,0 +1,43 @@
+# Complete the 8
+
+An unofficial interactive concept for a shopping agent. Two coins, one deal:
+
+- **Top coin, the right time.** It turns to face you as the price gets better.
+- **Bottom coin, the right way to pay.** It turns to face you as you add offers that work together.
+
+When both face you, they make an 8. Press and hold to buy.
+
+![The finished 8](preview.png)
+
+## Controls
+
+| Do this | What happens |
+|---|---|
+| Drag sideways, scroll, or use the arrow keys | Travel through January |
+| Throw or tap an offer | It tucks behind the coin, or bounces off with a reason |
+| Press and hold the 8 | The agent waits for the day, then buys |
+| "What if the forecast is wrong?" | The agent holds off and finds the next best day |
+
+It follows the system's reduced-motion setting, and works with a keyboard.
+
+## Run it
+
+```
+npm install
+npm run dev     # http://localhost:5188
+npm test
+npm run build   # static site in dist/
+```
+
+## Deploy
+
+`dist/` is a plain static site with no outside requests. On Vercel, import the repo: `vercel.json` already sets the build command and output folder. Any other static host works too.
+
+## Where things are
+
+- `src/deal.js`: prices, days and offer rules, with no graphics
+- `src/objects.js`: coins, cards and studio lighting
+- `src/main.js`: springs, gestures, words and the main loop
+- `src/sound.js`: ticks and clinks, off by default
+
+Not made by or linked to Save8. All prices, offers and forecasts are invented. Built with three.js; fonts are League Spartan and Inter (SIL Open Font License).
