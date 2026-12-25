@@ -1,5 +1,7 @@
 # Complete the 8
 
+**[Try it live](https://complete-the-8.vercel.app)**
+
 An unofficial interactive concept for a shopping agent. Two coins, one deal:
 
 - **Top coin, the right time.** It turns to face you as the price gets better.

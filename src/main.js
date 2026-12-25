@@ -182,8 +182,8 @@ function reset() {
 /* Layout: one unit is a tenth of the window height */
 function resize() {
   const w = innerWidth, h = innerHeight, hw = HALF * (w / h), tall = w / h < 1.25;
-  const s = tall ? clamp(hw / 3.5, 0.45, 0.92) : 1.12;
-  view = { w, h, hw, tall, s, x: tall ? 0 : hw * 0.48, y: tall ? 3.9 - 3.3 * s : 0, px: h / (HALF * 2) };
+  const s = tall ? clamp(hw / 3.5, 0.45, 0.92) : Math.min(1.12, hw * 0.15);
+  view = { w, h, hw, tall, s, x: tall ? 0 : Math.min(hw * 0.48, hw - 3.7 * s), y: tall ? 3.9 - 3.3 * s : 0, px: h / (HALF * 2) };
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
   renderer.setSize(w, h, false);
   camera.aspect = w / h;
