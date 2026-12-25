@@ -10,9 +10,11 @@
     "test": "node --test"
   },
   "dependencies": {
-    "three": "^0.188.0"
+    "three": "0.188.0"
   },
   "devDependencies": {
-    "esbuild": "^0.28.2"
+    "@fontsource/inter": "6.0.0",
+    "@fontsource/league-spartan": "6.0.0",
+    "esbuild": "0.28.2"
   }
 }

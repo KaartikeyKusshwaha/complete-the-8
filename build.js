@@ -4,6 +4,9 @@ import * as esbuild from 'esbuild';
 const serve = process.argv.includes('--serve');
 await rm('dist', { recursive: true, force: true });
 await cp('public', 'dist', { recursive: true });
+for (const f of ['league-spartan/files/league-spartan-latin-700-normal', 'league-spartan/files/league-spartan-latin-ext-700-normal', 'inter/files/inter-latin-500-normal', 'inter/files/inter-latin-ext-500-normal']) {
+  await cp(`node_modules/@fontsource/${f}.woff2`, `dist/fonts/${f.split('/').pop()}.woff2`);
+}
 
 const options = {
   entryPoints: ['src/main.js'],
