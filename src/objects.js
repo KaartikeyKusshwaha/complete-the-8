@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 
+// Phones get smaller coin textures: they redraw on every day you pass.
+const N = Math.min(screen.width, screen.height) < 600 ? 512 : 720;
 const canvas = (w, h) => Object.assign(document.createElement('canvas'), { width: w, height: h });
 
 // A dark photo studio: a few softboxes, so the metal gets long clean highlights.
@@ -45,8 +47,8 @@ function spun() {
 
 class Face {
   constructor(radius, depth, material) {
-    this.c = canvas(720, 720);
-    this.b = canvas(720, 720);
+    this.c = canvas(N, N);
+    this.b = canvas(N, N);
     this.map = new THREE.CanvasTexture(this.c);
     this.map.colorSpace = THREE.SRGBColorSpace;
     this.map.anisotropy = 8;
@@ -76,11 +78,13 @@ class Face {
     this.key = key;
     const draw = (cv, bg, fg, blur) => {
       const x = cv.getContext('2d');
-      x.setTransform(720 / 1024, 0, 0, 720 / 1024, 0, 0);
-      x.filter = 'none';
+      x.setTransform(N / 1024, 0, 0, N / 1024, 0, 0);
+      x.shadowColor = 'transparent';
       x.fillStyle = bg;
       x.fillRect(0, 0, 1024, 1024);
-      x.filter = blur ? `blur(${blur}px)` : 'none';
+      // Safari has no canvas blur filter, so draw off-canvas and keep only the soft shadow.
+      const off = blur ? 2048 : 0;
+      if (blur) { x.shadowColor = fg; x.shadowBlur = blur * 2 * N / 1024; x.shadowOffsetX = off * N / 1024; }
       x.fillStyle = fg;
       x.textAlign = 'center';
       x.textBaseline = 'middle';
@@ -89,12 +93,11 @@ class Face {
       const w = x.measureText(big).width;
       if (w > 760) size *= 760 / w;
       x.font = `700 ${size}px "League Spartan"`;
-      x.fillText(big, 512, small ? 490 : 540);
+      x.fillText(big, 512 - off, small ? 490 : 540);
       if (small) {
         x.font = '700 96px "League Spartan"';
-        x.fillText(small, 512, 490 + size * 0.5 + 50);
+        x.fillText(small, 512 - off, 490 + size * 0.5 + 50);
       }
-      x.filter = 'none';
     };
     draw(this.c, '#fff', '#1d120d', 0);
     draw(this.b, '#fff', '#000', 5);

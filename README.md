@@ -40,6 +40,6 @@ npm run build   # static site in dist/
 - `src/deal.js`: prices, days and offer rules, with no graphics
 - `src/objects.js`: coins, cards and studio lighting
 - `src/main.js`: springs, gestures, words and the main loop
-- `src/sound.js`: ticks and clinks, off by default
+- `src/sound.js`: every sound, made in the browser with no audio files. It starts at the first touch, and on iPhone it respects the silent switch
 
 Not made by or linked to Save8. All prices, offers and forecasts are invented. Built with three.js; fonts are League Spartan and Inter (SIL Open Font License).

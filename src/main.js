@@ -5,6 +5,7 @@ import * as sound from './sound.js';
 
 const $ = (id) => document.getElementById(id);
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const buzz = (ms) => { if (sound.on && !calm) navigator.vibrate?.(ms); }; // Android only; iPhones don't offer it to websites
 const EDGE = 1.42; // how far a coin turns away on a bad deal
 const FOV = 30, HALF = 5, CAM = HALF / Math.tan((FOV / 2) * Math.PI / 180);
 
@@ -100,7 +101,7 @@ function goDay(d) {
 let wasReady = false;
 function settle() {
   const r = ready();
-  if (r && !wasReady) { S.gap.to = 0; sound.clink(); setTimeout(() => sound.clink(1.5), 110); spin(S.spinA); spin(S.spinB, -1); }
+  if (r && !wasReady) { S.gap.to = 0; sound.snap(); buzz([12, 90, 18]); spin(S.spinA); spin(S.spinB, -1); }
   if (!r && state.mode === 'play') S.gap.to = 1;
   wasReady = r;
 }
@@ -109,11 +110,13 @@ function offer(t) {
   say(r.msg);
   state.on = r.on;
   if (r.ok) {
-    sound.clink(0.8);
+    sound.tuck();
+    buzz(8);
     if (r.removed !== t.id) { spin(S.spinB); S.yB.v -= 3; }
     if (r.removed) { const o = tokens.find((x) => x.id === r.removed); o.vel.set(o.home.x * 3, 6, 6); o.w = 14; }
   } else {
     sound.thud();
+    buzz(30);
     S.spinB.v += 3.5 * Math.sign(t.home.x);
     t.vel.set(Math.sign(t.home.x) * 13, 5, 7);
     t.w = 18;
@@ -124,7 +127,7 @@ function offer(t) {
 function lob(t) {
   if (state.mode !== 'play') return;
   if (state.on.has(t.id)) offer(t);
-  else t.dash = true;
+  else if (!t.dash) { t.dash = true; sound.whoosh(); }
 }
 
 function commit() {
@@ -133,7 +136,8 @@ function commit() {
   S.hold.to = 0;
   S.flood.to = 1;
   state.target = day();
-  sound.clink(0.6);
+  sound.flood();
+  buzz(40);
   if (state.now) return finish();
   play(START, state.target, () => finish());
 }
@@ -152,8 +156,7 @@ function finish() {
   S.gap.to = 0;
   S.spinA.to = Math.PI * 3;
   S.spinB.to = -Math.PI * 3;
-  sound.clink();
-  setTimeout(() => sound.clink(1.33), 160);
+  sound.win();
 }
 function wrong() {
   state.late = true;
@@ -162,7 +165,7 @@ function wrong() {
   S.day.x = S.day.to = START;
   play(START, 17, () => {
     state.note = 'The price didn’t drop, so Agent8 didn’t buy. Next best day: 26 January.';
-    sound.thud();
+    sound.wrong();
     setTimeout(() => state.mode === 'run' && play(17, bestDay(17, true), finish, 2.2), calm ? 1500 : 3000);
     state.run = null;
   });
@@ -179,12 +182,19 @@ function reset() {
   tokens.forEach((t) => { t.dash = false; t.el.setAttribute('aria-pressed', false); });
 }
 
+const STRIP = 170;
+let sharp = 1;
 /* Layout: one unit is a tenth of the window height */
 function resize() {
-  const w = innerWidth, h = innerHeight, hw = HALF * (w / h), tall = w / h < 1.25;
-  const s = tall ? clamp(hw / 3.5, 0.45, 0.92) : Math.min(1.12, hw * 0.15);
-  view = { w, h, hw, tall, s, x: tall ? 0 : Math.min(hw * 0.48, hw - 3.7 * s), y: tall ? 3.9 - 3.3 * s : 0, px: h / (HALF * 2) };
-  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+  const w = $('gl').clientWidth, h = $('gl').clientHeight, hw = HALF * (w / h), tall = w / h < 1.25;
+  const px = h / (HALF * 2);
+  // Upright phones: fit the 8 and its cards between the top edge and the words.
+  const head = document.querySelector('header').offsetTop + 4, room = document.querySelector('main').offsetTop - head - 52;
+  const s = tall ? clamp(Math.min(hw / 3.5, room / (6.09 * px)), 0.35, 0.92) : Math.min(1.12, hw * 0.15);
+  const spare = Math.max(0, room - 6.09 * px * s);
+  view = { w, h, hw, tall, s, x: tall ? 0 : Math.min(hw * 0.48, hw - 3.7 * s), y: tall ? HALF - (head + spare * 0.35) / px - 3.32 * s : 0, px };
+  if (!w || !h) return;
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 2) * sharp);
   renderer.setSize(w, h, false);
   camera.aspect = w / h;
   camera.updateProjectionMatrix();
@@ -192,21 +202,23 @@ function resize() {
   rig.scale.setScalar(s);
   const r = $('ruler'), q = Math.min(devicePixelRatio, 2);
   r.width = w * q;
-  r.height = h * q;
+  r.height = STRIP * q; // only a strip, so phones repaint less
   view.q = q;
-  const side = tall ? 2.58 : 2.62;
+  view.ry = h / 2 - (view.y + 1.72 * s) * view.px;
+  r.style.top = `${view.ry - 70}px`;
+  const side = tall ? clamp(hw / s - 0.85, 2.4, 2.9) : 2.62;
   tokens.forEach((t, i) => t.home.set(i % 2 ? side : -side, (i < 2 ? 0.25 : -2.05) - (tall ? 0.1 : 0.25), 0.4));
 }
 const local = (e) => new THREE.Vector3(((e.clientX / view.w) * 2 - 1) * view.hw - view.x, (1 - (e.clientY / view.h) * 2) * HALF - view.y, 0).divideScalar(view.s);
 
 /* The ruler: every tick is a day, taller when it is a better day */
 function ruler() {
-  const c = $('ruler').getContext('2d'), { q, w, h } = view;
+  const c = $('ruler').getContext('2d'), { q, w } = view;
   c.setTransform(q, 0, 0, q, 0, 0);
-  c.clearRect(0, 0, w, h);
+  c.clearRect(0, 0, w, STRIP);
   if (S.flood.x > 0.3 && state.mode !== 'run') return;
   const cream = document.body.classList.contains('cream');
-  const cx = w / 2 + view.x * view.px, y = h / 2 - (view.y + 1.72 * view.s) * view.px, gap = view.gap = view.tall ? 44 : 68, t = S.day.x;
+  const cx = w / 2 + view.x * view.px, y = 70, gap = view.gap = view.tall ? 44 : 68, t = S.day.x;
   c.textAlign = 'center';
   c.font = '500 13px Inter';
   for (let i = START * 4; i <= END * 4; i++) {
@@ -222,10 +234,25 @@ function ruler() {
 }
 
 const BAD = new THREE.Color('#0A1F15'), GOOD = new THREE.Color('#037845'), mix = new THREE.Color();
-let last = performance.now(), tickDay = START;
+let last = performance.now(), tickDay = START, lastPull = 0;
+// If frames run slow, draw fewer pixels. If that doesn't help (an iPhone in Low
+// Power Mode is capped at 30 a second), go back to full sharpness and stop.
+const speed = { n: 0, sum: 0, before: 0, done: false };
+function pace(ms) {
+  if (speed.done || ms > 120 || document.hidden) return;
+  speed.sum += ms;
+  if (++speed.n < 60) return;
+  const avg = speed.sum / speed.n;
+  speed.n = speed.sum = 0;
+  if (speed.before && avg > speed.before * 0.9) { sharp = Math.min(1, sharp / 0.8); speed.done = true; }
+  else if (avg > 21 && sharp > 0.6) { speed.before = avg; sharp *= 0.8; }
+  else { speed.done = speed.before > 0; return; }
+  resize();
+}
 function frame(now) {
   requestAnimationFrame(frame);
   const real = Math.min((now - last) / 1000, 0.05);
+  pace(now - last);
   last = now;
   update(real, now / 1000);
   renderer.render(scene, camera);
@@ -246,6 +273,9 @@ function update(dt, time) {
     if (S.hold.to >= 1) commit();
   } else if (state.mode === 'play') S.hold.to = 0;
 
+  const pull = state.holding ? S.hold.to : 0;
+  if (pull !== lastPull) sound.drone(lastPull = pull);
+
   S.a.to = (1 - facingA()) * EDGE;
   settle();
   const steps = Math.max(1, Math.ceil(dt / 0.006)), h = dt / steps;
@@ -254,7 +284,7 @@ function update(dt, time) {
     for (const t of tokens) t.step(h, time);
   }
   const d = shownDay();
-  if (d !== tickDay) { tickDay = d; sound.tick(); }
+  if (d !== tickDay) { tickDay = d; sound.tick(timeFacing(d, state.late)); }
   top.front.set(String(d), 'JAN');
   const off = totalOff(state.on);
   bottom.front.set(off ? '−' + off.toLocaleString('en-IN') : '₹', off ? 'OFF' : '');
@@ -277,7 +307,11 @@ function update(dt, time) {
   const reach = Math.hypot(Math.max(cx, view.w - cx), Math.max(cy, view.h - cy)) + 20;
   const f = clamp(Math.max(S.flood.x, hold * 0.42), 0, 1);
   $('flood').style.clipPath = `circle(${(f * reach).toFixed(1)}px at ${cx}px ${cy}px)`;
-  document.body.classList.toggle('cream', S.flood.x > 0.5);
+  const cream = S.flood.x > 0.5;
+  if (cream !== document.body.classList.contains('cream')) {
+    document.body.classList.toggle('cream', cream);
+    document.querySelector('meta[name=theme-color]').content = cream ? '#F7F4ED' : '#0B2418'; // tints Safari's bars
+  }
   $('labels').classList.toggle('off', state.mode !== 'play');
   tokens.forEach((t) => t.place());
   ruler();
@@ -296,11 +330,12 @@ class Token {
     this.w = 0;
     this.r = 0;
     this.show = 1;
+    this.tapped = -1e4;
     this.seed = Math.random() * 6;
     this.el = document.createElement('button');
     this.el.innerHTML = `<span>${name}</span><b>−${inr(off)}</b>`;
     this.el.setAttribute('aria-pressed', false);
-    this.el.onclick = () => lob(this);
+    this.el.onclick = (e) => { if (e.timeStamp - this.tapped > 600) lob(this); }; // keyboards and screen readers
     $('labels').append(this.el);
     rig.add(this.mesh);
   }
@@ -336,19 +371,22 @@ class Token {
 
 function pointers() {
   const gl = $('gl');
+  // A card's label is part of the card, so a thumb landing there still works.
+  const both = (type, fn) => [gl, $('labels')].forEach((el) => el.addEventListener(type, fn));
   let drag = null;
-  gl.addEventListener('pointerdown', (e) => {
+  both('pointerdown', (e) => {
     if (drag || state.mode !== 'play') return;
     const p = local(e);
-    const t = tokens.find((t) => Math.abs(t.pos.x - p.x) < 0.85 && Math.abs(t.pos.y - p.y) < 0.6);
-    gl.setPointerCapture(e.pointerId);
+    const label = e.target.closest('#labels button');
+    const t = label ? tokens.find((t) => t.el === label) : tokens.find((t) => Math.abs(t.pos.x - p.x) < 0.85 && Math.abs(t.pos.y - p.y) < 0.6);
+    (label || gl).setPointerCapture(e.pointerId);
     gl.classList.add('held');
     drag = { id: e.pointerId, x: e.clientX, y: e.clientY, t, day: S.day.x, v: 0, lx: e.clientX, lt: e.timeStamp, moved: false };
     const onEight = Math.hypot(p.x, p.y - 1.8) < 1.7 || Math.hypot(p.x, p.y + 1.5) < 1.9;
-    if (t && !(ready() && state.on.has(t.id))) { t.dash = false; t.held = p.setZ(1.3); }
+    if (t && !(ready() && state.on.has(t.id))) { t.dash = false; t.held = p.setZ(1.3); sound.pick(); }
     else { drag.t = null; if (ready() && onEight) { state.holding = true; state.clock = 0; } }
   });
-  gl.addEventListener('pointermove', (e) => {
+  both('pointermove', (e) => {
     const mx = (e.clientX / view.w) * 2 - 1, my = 1 - (e.clientY / view.h) * 2;
     S.px.to = mx;
     S.py.to = my;
@@ -378,14 +416,15 @@ function pointers() {
     state.holding = false;
     if (t) {
       t.held = null;
+      t.tapped = e.timeStamp;
       if (!moved) return lob(t);
       const x = t.pos.x + t.vel.x * 0.16, y = t.pos.y + t.vel.y * 0.16; // where the throw is heading
       const hit = Math.hypot(x, y + 1.45) < 2.1;
       if (hit !== state.on.has(t.id)) lob(t);
-    } else if (moved && state.mode === 'play') goDay(Math.round(S.day.x - (stale ? 0 : (v * 190) / view.gap)));
+    } else if (moved && state.mode === 'play') goDay(Math.round(S.day.x - (stale ? 0 : clamp((v * 190) / view.gap, -4, 4))));
   };
-  gl.addEventListener('pointerup', up);
-  gl.addEventListener('pointercancel', up);
+  both('pointerup', up);
+  both('pointercancel', up);
   let wheel = 0;
   gl.addEventListener('wheel', (e) => {
     e.preventDefault();
@@ -415,8 +454,11 @@ function buttons() {
     const on = sound.toggle();
     e.target.textContent = on ? 'Sound on' : 'Sound off';
     e.target.setAttribute('aria-pressed', on);
-    sound.clink();
+    sound.tuck();
   };
+  // Safari counts the end of a touch, not the start
+  for (const k of ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown']) addEventListener(k, sound.unlock, { capture: true, passive: true });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) { state.holding = false; sound.rest(); } else sound.unlock(); });
   $('day').oninput = (e) => goDay(+e.target.value);
   addEventListener('keydown', (e) => {
     if (e.target.matches('input') || !['ArrowLeft', 'ArrowRight'].includes(e.key)) return;
@@ -448,7 +490,8 @@ async function init() {
   rig.add(top.group, bottom.group);
   tokens = OFFERS.map((o) => new Token(o));
   resize();
-  addEventListener('resize', resize);
+  new ResizeObserver(resize).observe($('gl')); // also catches Safari's bars and rotation
+  $('gl').addEventListener('webglcontextrestored', () => { scene.environment = studio(renderer); }); // iPhones drop 3D in the background
   pointers();
   buttons();
   if (!calm) { // the two coins fall in spinning
@@ -457,6 +500,6 @@ async function init() {
   }
   last = performance.now();
   requestAnimationFrame(frame);
-  if (DEV) window.__eight = { S, update, goDay, lob, commit, wrong, reset, tokens, ready, state: () => state };
+  if (DEV) window.__eight = { sound, view: () => view, S, update, goDay, lob, commit, wrong, reset, tokens, ready, state: () => state };
 }
 init();
