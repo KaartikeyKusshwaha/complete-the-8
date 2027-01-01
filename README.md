@@ -17,7 +17,7 @@ When both face you, they make an 8. Press and hold to buy.
 |---|---|
 | Drag sideways, scroll, or use the arrow keys | Travel through January |
 | Grab a coin and turn it | It spins with your throw, then returns to the angle the deal gives it |
-| Throw or tap an offer | It tucks behind the coin, or bounces off with a reason |
+| Throw or tap an offer | It hits the coin and its discount lands, or it bounces off with a reason. Tap it again to take it off |
 | Press and hold the 8 | The agent waits for the day, then buys |
 | "What if the forecast is wrong?" | The agent holds off and finds the next best day |
 

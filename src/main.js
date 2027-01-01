@@ -54,6 +54,9 @@ const shownDay = () => Math.round(clamp(S.day.x, START, END));
 const facingA = () => (state.now ? 1 : timeFacing(S.day.x, state.late));
 const ready = () => state.mode === 'play' && (state.now || timeFacing(day()) === 1) && payFacing(state.on) === 1;
 
+// The coins drift together as the deal improves, and only touch when it is complete.
+const apart = () => Math.max(0.15, 1 - facingA() * payFacing(state.on));
+
 /* Words */
 const priceEl = $('price');
 priceEl.innerHTML = '<span>₹</span>' + [0, 1, ',', 2, 3, 4].map((c) => (c === ',' ? '<span>,</span>' : `<span class="d"><i>${'0123456789'.split('').map((n) => `<b>${n}</b>`).join('')}</i></span>`)).join('');
@@ -123,7 +126,7 @@ let wasReady = false;
 function settle() {
   const r = ready();
   if (r && !wasReady) { S.gap.to = 0; sound.snap(); buzz([12, 90, 18]); spin(S.spinA); spin(S.spinB, -1); }
-  if (!r && state.mode === 'play') S.gap.to = 1;
+  if (!r && state.mode !== 'done') S.gap.to = apart();
   wasReady = r;
 }
 function offer(t) {
@@ -133,8 +136,13 @@ function offer(t) {
   if (r.ok) {
     sound.tuck();
     buzz(8);
-    if (r.removed !== t.id) { spin(S.spinB); S.yB.v -= 3; }
-    if (r.removed) { const o = tokens.find((x) => x.id === r.removed); o.vel.set(o.home.x * 3, 6, 6); o.w = 14; }
+    if (r.removed !== t.id) { // it hits, its discount lands, and it flies back to its place
+      spin(S.spinB);
+      S.yB.v -= 3;
+      t.vel.set(Math.sign(t.home.x) * 9, 4, 6);
+      t.w = 10;
+    }
+    if (r.removed) { const o = tokens.find((x) => x.id === r.removed); o.vel.set(Math.sign(o.home.x) * 2, 3, 3); o.w = 14; }
   } else {
     sound.thud();
     buzz(30);
@@ -321,7 +329,7 @@ function update(dt, time) {
   bottom.group.rotation.set(Math.sin(time * 0.7 + 1) * 0.035 * idle - S.py.x * 0.1 + turnB.x, S.b.x + S.spinB.x + turnB.y + S.px.x * 0.12, 0);
   const g = S.gap.x * 0.17;
   top.group.position.set(Math.sin(time * 71) * shake, 1.7 + g + S.yA.x - hold * 0.1 + Math.sin(time * 0.9) * 0.03 * idle, 0);
-  bottom.group.position.set(Math.cos(time * 67) * shake, -1.45 - g + S.yB.x + hold * 0.1 + Math.sin(time * 0.9 + 0.6) * 0.03 * idle, 0);
+  bottom.group.position.set(Math.cos(time * 67) * shake, -1.45 - g + S.yB.x + hold * 0.1 + Math.sin(time * 0.9 + 0.6 * S.gap.x) * 0.03 * idle, 0);
   rig.scale.setScalar(view.s * (1 - hold * 0.05));
   camera.position.set(S.px.x * 0.5, S.py.x * 0.35, CAM);
   camera.lookAt(0, 0, 0);
@@ -344,7 +352,7 @@ function update(dt, time) {
   words();
 }
 
-/* Offers are objects with weight: hold, throw, collide, tuck in */
+/* Offers are objects with weight: hold, throw, collide, return */
 class Token {
   constructor({ id, name, off }) {
     this.id = id;
@@ -366,11 +374,9 @@ class Token {
     rig.add(this.mesh);
   }
   step(h, time) {
-    const tucked = state.on.has(this.id);
     let k = 46, c = 8.5;
     if (this.held) { this.at.copy(this.held); k = 420; c = 34; }
     else if (this.dash) { this.at.set(0, -1.45, 0.75); k = 110; c = 9; }
-    else if (tucked) this.at.set(Math.sign(this.home.x) * 1.36, -1.45 + (this.home.y + 1.3) * 0.85, -1.55);
     else { this.at.copy(this.home); if (!calm) this.at.y += Math.sin(time * 1.1 + this.seed) * 0.05; }
     if (state.mode !== 'play') this.at.set(0, -1.45, -1.5);
     if (calm && !this.held) { this.pos.copy(this.at); this.vel.set(0, 0, 0); this.w = this.r = 0; }
@@ -385,11 +391,11 @@ class Token {
     this.show += (s - this.show) * Math.min(1, h * (s ? 5 : 9));
   }
   place() {
-    const m = this.mesh, tucked = state.on.has(this.id), v = this.vel;
+    const m = this.mesh, v = this.vel;
     m.position.copy(this.pos);
     m.scale.setScalar(Math.max(0.001, this.show * (this.held ? 1.12 : 1)));
     m.visible = this.show > 0.02;
-    m.rotation.set(clamp(-v.y * 0.05, -0.9, 0.9) - 0.12, clamp(v.x * 0.06, -1.1, 1.1) + S.px.x * 0.25 - this.home.x * 0.07 + this.r, tucked ? -this.home.x * 0.09 : this.home.x * 0.025);
+    m.rotation.set(clamp(-v.y * 0.05, -0.9, 0.9) - 0.12, clamp(v.x * 0.06, -1.1, 1.1) + S.px.x * 0.25 - this.home.x * 0.07 + this.r, this.home.x * 0.025);
     const x = view.w / 2 + (view.x + this.home.x * view.s) * view.px, y = view.h / 2 - (view.y + (this.home.y - 0.62) * view.s) * view.px;
     this.el.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`;
   }
@@ -417,7 +423,7 @@ function pointers() {
     drag = { id: e.pointerId, x: e.clientX, y: e.clientY, t, day: S.day.x, v: 0, lx: e.clientX, lt: e.timeStamp, moved: false, coin, ty: coin?.y, tx: coin?.x };
     if (coin) { coin.held = true; coin.vx = coin.vy = 0; }
     const onEight = Math.hypot(p.x, p.y - 1.8) < 1.7 || Math.hypot(p.x, p.y + 1.5) < 1.9;
-    if (t && !(ready() && state.on.has(t.id))) { t.dash = false; t.held = p.setZ(1.3); sound.pick(); }
+    if (t) { t.dash = false; t.held = p.setZ(1.3); sound.pick(); }
     else { drag.t = null; if (ready() && onEight) { state.holding = true; state.clock = 0; } }
   });
   both('pointermove', (e) => {
@@ -471,7 +477,8 @@ function pointers() {
       if (!moved) return lob(t);
       const x = t.pos.x + t.vel.x * 0.16, y = t.pos.y + t.vel.y * 0.16; // where the throw is heading
       const hit = Math.hypot(x, y + 1.45) < 2.1;
-      if (hit !== state.on.has(t.id)) lob(t);
+      if (hit && state.on.has(t.id)) say('Already applied. Tap the card to take it off.');
+      else if (hit) lob(t);
     } else if (moved && state.mode === 'play') goDay(Math.round(S.day.x - (stale ? 0 : clamp((v * 190) / view.gap, -4, 4))));
   };
   both('pointerup', up);
