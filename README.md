@@ -9,7 +9,7 @@ An unofficial interactive concept for Save8, India's AI shopping agent. It shows
 
 When both face you, they make an 8. Press and hold to buy.
 
-**This branch adds a wallet.** It holds your money and cards, and shows what you'd keep if you bought that day. Discounts drop into it, notes fly out when the agent pays, and the 8 lands inside as the money you saved. The live link shows the version without the wallet.
+**The wallet** holds your money and cards, and shows what you'd keep if you bought that day. Discounts drop into it, notes fly out when the agent pays, and the 8 lands inside as the money you saved.
 
 ![The finished 8](preview.png)
 
