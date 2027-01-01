@@ -37,18 +37,19 @@ header button{min-height:44px;font-size:15px}
 @media(hover:hover){#acts button:hover{text-decoration-thickness:4px}}
 #acts button:active{opacity:.7}
 [hidden]{display:none!important}
-#labels button{position:fixed;left:0;top:0;z-index:2;width:116px;margin-left:-58px;text-align:center;font-size:14px;line-height:1.25;min-height:44px;transition:opacity .4s;touch-action:none}
-#labels b{display:block;font:700 19px/1.1 "League Spartan",sans-serif}
-#labels button[aria-pressed=true] span::after{content:" ✓"}
-#labels.off button{opacity:0;pointer-events:none;visibility:hidden}
+#labels button{position:fixed;left:0;top:0;z-index:2;touch-action:none;cursor:grab}
+#labels button:focus-visible{outline-offset:0}
+#labels.off button{visibility:hidden}
 .sr{position:fixed;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 body:has(#day:focus-visible) #when{outline:3px solid currentColor;outline-offset:6px}
 @media(max-aspect-ratio:5/4){
  body::before{background:radial-gradient(circle at 50% 34%,rgba(120,255,190,.17),transparent 50%),radial-gradient(circle at 50% 40%,transparent 45%,rgba(0,12,6,.5))}
  main{top:auto;bottom:calc(max(18px,env(safe-area-inset-bottom)) + 24px);width:auto;right:var(--r)}
  #price{font-size:min(24.5vw,15vh)}
- #labels button{width:88px;margin-left:-44px;font-size:12.5px;line-height:1.15}#labels b{font-size:17px}
- #acts{margin-top:2px}
+ #acts{margin-top:2px;gap:18px}
+}
+@media(max-width:380px){
+ #acts{font-size:15px}
 }
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 @media(max-height:480px) and (min-aspect-ratio:5/4){
@@ -58,7 +59,6 @@ body:has(#day:focus-visible) #when{outline:3px solid currentColor;outline-offset
  #line{font-size:15px;min-height:2.8em}
  #acts{margin-top:0;font-size:15px}
  footer{display:none}
- #labels button{font-size:12px;line-height:1.1;width:84px;margin-left:-42px}#labels b{font-size:15px}
 }
 #about{position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;border:0;background:radial-gradient(circle at 74% 45%,#0b5a38,#0A1F15 62%);color:#F7F4ED;padding:max(28px,env(safe-area-inset-top)) var(--r) max(28px,env(safe-area-inset-bottom)) var(--l);overflow:auto;clip-path:circle(150% at 74% 50%);transition:clip-path .55s cubic-bezier(.6,0,.8,.3)}
 #about.bye{clip-path:circle(0% at 74% 50%)}

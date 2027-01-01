@@ -9,6 +9,8 @@ An unofficial interactive concept for Save8, India's AI shopping agent. It shows
 
 When both face you, they make an 8. Press and hold to buy.
 
+**This branch adds a wallet.** It holds your money and cards, and shows what you'd keep if you bought that day. Discounts drop into it, notes fly out when the agent pays, and the 8 lands inside as the money you saved. The live link shows the version without the wallet.
+
 ![The finished 8](preview.png)
 
 ## Controls
@@ -17,8 +19,8 @@ When both face you, they make an 8. Press and hold to buy.
 |---|---|
 | Drag sideways, scroll, or use the arrow keys | Travel through January |
 | Grab a coin and turn it | It spins with your throw, then returns to the angle the deal gives it |
-| Throw or tap an offer | It hits the coin and its discount lands, or it bounces off with a reason. Tap it again to take it off |
-| Press and hold the 8 | The agent waits for the day, then buys |
+| Throw or tap a card in the wallet | It hits the coin and its discount drops into the wallet, or it bounces off with a reason. Tap it again to take it off |
+| Press and hold the 8 | The agent waits for the day, then pays from the wallet |
 | "What if the forecast is wrong?" | The agent holds off and finds the next best day |
 
 It follows the system's reduced-motion setting, and works with a keyboard.
@@ -38,8 +40,8 @@ npm run build   # static site in dist/
 
 ## Where things are
 
-- `src/deal.js`: prices, days and offer rules, with no graphics
-- `src/objects.js`: coins, cards and studio lighting
+- `src/deal.js`: prices, days, offer rules and what the wallet keeps, with no graphics
+- `src/objects.js`: coins, cards, wallet, notes and studio lighting
 - `src/main.js`: springs, gestures, words and the main loop
 - `src/sound.js`: every sound, made in the browser with no audio files. It starts at the first touch, and on iPhone it respects the silent switch
 

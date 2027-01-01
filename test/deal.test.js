@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { bestDay, timeFacing, payFacing, priceAt, toggleOffer, totalOff } from '../src/deal.js';
+import { bestDay, timeFacing, payFacing, priceAt, toggleOffer, totalOff, leftAfter } from '../src/deal.js';
 
 test('17 January is the best day and faces you fully', () => {
   assert.equal(bestDay(), 17);
@@ -28,4 +28,9 @@ test('ICICI replaces the gift card, and blocks it afterwards', () => {
 test('SBI is always refused, and offers can be removed', () => {
   assert.equal(toggleOffer(new Set(), 'sbi').ok, false);
   assert.equal(toggleOffer(new Set(['icici']), 'icici').on.size, 0);
+});
+test('the wallet keeps 8,500 more on the best day than on day one', () => {
+  assert.equal(leftAfter(8), 6010);
+  assert.equal(leftAfter(17, new Set(['icici', 'coupon'])), 14510);
+  assert.equal(leftAfter(26, new Set(['icici', 'coupon']), true), 12510);
 });

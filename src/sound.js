@@ -96,6 +96,7 @@ export const pick = play(6, () => { air(1800, 3600, 0.12, 0.07, { attack: 0.01 }
 export const whoosh = play(4, () => air(500, 2600, 0.3, 0.26, { attack: 0.08 }));
 export const tuck = play(3.2, () => { air(3200, 900, 0.18, 0.09, { attack: 0.004 }); coin(1320, 0.1, 0.7, 0.03); });
 export const thud = play(4, () => { tone(330, 0.4, 0.2, { to: 110 }); air(700, 250, 0.3, 0.09, { attack: 0.002 }); coin(620, 0.05, 0.25); });
+export const flutter = play(3, () => air(2400, 5200, 0.14, 0.1, { attack: 0.02, q: 0.8 }));
 export const snap = play(1.9, () => {
   tone(120, 0.35, 0.22, { to: 55 });
   coin(1568, 0.16, 1.3);
